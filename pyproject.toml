@@ -7,6 +7,12 @@ requires-python = ">=3.10"
 dependencies = [
     "pydantic>=2.12",
     "mcp>=2.3,<3",
+    "langgraph>=1.2,<2",
+    "langchain-core>=1.9,<2",
+    "langchain-groq>=1.2,<2",
+    "langchain-aws>=1.10,<2",
+    "pypdf>=7",
+    "python-dotenv>=1",
 ]
 
 [project.optional-dependencies]

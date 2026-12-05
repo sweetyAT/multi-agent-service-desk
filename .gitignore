@@ -10,6 +10,9 @@ venv/
 data/shop/voltmarkt.db
 *.db-journal
 
+# Agent runs (predictions, traces, a shop.db copy per run); final results go to eval/results/
+eval/runs/
+
 # Secrets and local config
 .env
 *.tfstate

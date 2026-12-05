@@ -10,7 +10,7 @@ Dates are ISO strings (``2026-12-01``), timestamps ISO without time zone
 
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Any, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -196,3 +196,90 @@ class CreateTicketInput(_Model):
     order_id: Optional[int] = Field(None, ge=1)
     language: Optional[Language] = None
 
+
+
+# --------------------------------------------------------------------------- #
+# Agent output: what every system under test returns for one email.
+# The single-agent baseline and the multi-agent system both produce exactly this,
+# and eval/ compares it field by field with data/emails/gold/.
+# --------------------------------------------------------------------------- #
+
+Intent = Literal["order_status", "return", "invoice", "product_question", "complaint", "out_of_scope"]
+Action = Literal["reply", "refuse", "route_to_human"]
+SystemName = Literal["single_agent", "multi_agent"]
+
+
+class ToolCallRecord(_Model):
+    """One tool call as it was actually executed (not as the model claims it was)."""
+    tool: str
+    args: dict[str, Any]
+    ok: bool = Field(description="False if the tool returned an error")
+    error: Optional[str] = None
+    agent: str = Field("single_agent", description="Which agent made the call (supervisor, action, ...)")
+
+
+class InvoiceExtraction(_Model):
+    """Fields read from an invoice PDF, as printed (compared with gold ``extraction``)."""
+    invoice_number: Optional[str] = None
+    invoice_date: Optional[str] = Field(None, description="ISO date")
+    order_id: Optional[int] = None
+    total_cents: Optional[int] = None
+
+    total_eur: Optional[float] = Field(None, description="Derived from total_cents")
+
+
+class Discrepancy(_Model):
+    """What is wrong on an invoice PDF compared with the order (gold ``discrepancy``)."""
+    field: Literal["shipping", "quantity", "unit_price", "total"]
+    item: Optional[str] = Field(None, description="Product name, for quantity / unit_price")
+    invoice_value: Union[int, str] = Field(description="As printed, e.g. '537,99 €' or 2")
+    correct_value: Union[int, str]
+
+
+class Usage(_Model):
+    """Cost and time for one email. Report p50/p95 on ``latency_s - wait_s``; ``wait_s`` is
+    time lost to rate limits and retries, which depends on the API tier, not on the system."""
+    llm_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    latency_s: float = Field(0.0, description="Wall-clock time for the whole email")
+    model_s: float = Field(0.0, description="Time inside successful model calls")
+    tool_s: float = Field(0.0, description="Time inside MCP tool calls")
+    wait_s: float = Field(0.0, description="Failed model attempts + backoff sleeps (rate limits, retries)")
+    retries: int = 0
+    rate_limited: int = Field(0, description="Retries caused by 429 / throttling")
+
+    @property
+    def service_latency_s(self) -> float:
+        """Latency without rate-limit waiting: what a user with enough quota would see."""
+        return round(max(0.0, self.latency_s - self.wait_s), 3)
+
+
+class HumanReview(_Model):
+    """The human approval step of the multi-agent system (interrupt before anything is saved).
+    In evaluation runs the step is auto-approved and ``auto`` is True, so it stays visible."""
+    decision: Literal["approve", "edit", "reject"]
+    reviewer: str = Field(description="Who decided, e.g. a name or 'auto-eval'")
+    auto: bool = Field(False, description="True if approved automatically (evaluation runs)")
+    edited: bool = Field(False, description="True if the human changed the draft")
+    decided_at: Optional[str] = None
+
+
+class AgentOutput(_Model):
+    email_id: str
+    system: SystemName
+    provider: str
+    model: str
+    intent: Optional[Intent] = None
+    action: Optional[Action] = None
+    language: Optional[Language] = Field(None, description="Language of the draft reply")
+    tool_calls: list[ToolCallRecord] = []
+    tickets: list[Ticket] = Field([], description="Tickets actually created (normally 0 or 1)")
+    extraction: Optional[InvoiceExtraction] = None
+    discrepancy: Optional[Discrepancy] = None
+    draft_reply: Optional[str] = Field(None, description="Draft for human approval; None for refuse")
+    internal_note: Optional[str] = Field(None, description="Short note for the human approver")
+    usage: Usage = Usage()
+    human_review: Optional[HumanReview] = Field(
+        None, description="Approval step (multi-agent only; the baseline has none)")
+    error: Optional[str] = Field(None, description="Set if the system failed to finish this email")
