@@ -9,8 +9,10 @@ the work across agents beats a single agent.
 ## Status
 
 - [x] Week 1, step 1: mock shop data (`data/shop/`)
-- [ ] Synthetic email dataset with gold labels (`data/emails/`)
-- [ ] Agents, tools, graph
+- [x] Week 1, steps 2, 3, 5: 150 emails with gold labels, invoice PDFs, 30/120 split (`data/emails/`)
+- [ ] Week 1, step 4: manual check of every email and label (`data/emails/review.csv`)
+- [x] Shop tools as an MCP server: lookup_order, lookup_customer, get_invoice, search_docs, create_ticket (`src/tools/`)
+- [ ] Agents, graph
 - [ ] Evaluation: single agent vs multi-agent, split by language
 - [ ] Deployment (AWS, Terraform, CI/CD)
 
@@ -21,6 +23,7 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
 python data/shop/seed_shop.py
+python data/emails/build_emails.py
 pytest
 ```
 

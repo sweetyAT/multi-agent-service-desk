@@ -421,7 +421,7 @@ def make_orders(rng: random.Random, customers, products):
             expected = shipped_at.date() + timedelta(days=transit)
             if age <= 4 or shipped_at.date() + timedelta(days=transit) >= REFERENCE_DATE:
                 status = "shipped"
-            elif 7 <= age <= 30 and rng.random() < 0.08:
+            elif 7 <= age <= 30 and rng.random() < 0.15:
                 status = "delayed"  # stuck at the carrier, no delivery scan
             else:
                 status = "delivered"

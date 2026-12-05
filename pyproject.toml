@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "Bilingual (DE/EN) multi-agent customer service desk for a fictional German electronics shop"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "pydantic>=2.12",
+    "mcp>=2.3,<3",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

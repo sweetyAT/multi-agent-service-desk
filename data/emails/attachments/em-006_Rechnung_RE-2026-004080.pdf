@@ -1,0 +1,82 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Length 2103 >>
+stream
+BT /F2 18 Tf 50.0 790.0 Td (VoltMarkt GmbH) Tj ET
+BT /F1 9 Tf 50.0 774.0 Td (Beispielallee 1 · 04109 Leipzig · service@voltmarkt.example \(fiktives Unternehmen\)) Tj ET
+BT /F1 11 Tf 50.0 720.0 Td (Wei Hughes) Tj ET
+BT /F1 11 Tf 50.0 706.0 Td (Gartenstraße 38) Tj ET
+BT /F1 11 Tf 50.0 692.0 Td (50823 Köln) Tj ET
+BT /F2 16 Tf 50.0 648.0 Td (Rechnung) Tj ET
+BT /F1 10 Tf 50.0 624.0 Td (Rechnungsnummer:) Tj ET
+BT /F1 10 Tf 170.0 624.0 Td (RE-2026-004080) Tj ET
+BT /F1 10 Tf 50.0 610.0 Td (Rechnungsdatum:) Tj ET
+BT /F1 10 Tf 170.0 610.0 Td (20.07.2026) Tj ET
+BT /F1 10 Tf 50.0 596.0 Td (Bestellnummer:) Tj ET
+BT /F1 10 Tf 170.0 596.0 Td (10084) Tj ET
+BT /F1 10 Tf 50.0 582.0 Td (Kundennummer:) Tj ET
+BT /F1 10 Tf 170.0 582.0 Td (KD-100134) Tj ET
+BT /F1 10 Tf 50.0 568.0 Td (Zahlungsart:) Tj ET
+BT /F1 10 Tf 170.0 568.0 Td (PayPal) Tj ET
+BT /F2 10 Tf 50.0 534.0 Td (Pos.) Tj ET
+BT /F2 10 Tf 85.0 534.0 Td (Artikel) Tj ET
+BT /F2 10 Tf 360.0 534.0 Td (Menge) Tj ET
+BT /F2 10 Tf 410.0 534.0 Td (Einzelpreis) Tj ET
+BT /F2 10 Tf 495.0 534.0 Td (Gesamt) Tj ET
+BT /F1 10 Tf 50.0 518.0 Td (1) Tj ET
+BT /F1 10 Tf 85.0 518.0 Td (Voltix USB-C auf USB-C Kabel 2 m \(100 W\)) Tj ET
+BT /F1 10 Tf 370.0 518.0 Td (1) Tj ET
+BT /F1 10 Tf 410.0 518.0 Td (12,99 €) Tj ET
+BT /F1 10 Tf 495.0 518.0 Td (12,99 €) Tj ET
+BT /F1 10 Tf 50.0 504.0 Td (2) Tj ET
+BT /F1 10 Tf 85.0 504.0 Td (Spreetech M3 Kabellose Maus) Tj ET
+BT /F1 10 Tf 370.0 504.0 Td (1) Tj ET
+BT /F1 10 Tf 410.0 504.0 Td (29,99 €) Tj ET
+BT /F1 10 Tf 495.0 504.0 Td (29,99 €) Tj ET
+BT /F1 10 Tf 330.0 476.0 Td (Zwischensumme) Tj ET
+BT /F1 10 Tf 495.0 476.0 Td (42,98 €) Tj ET
+BT /F1 10 Tf 330.0 462.0 Td (Versand) Tj ET
+BT /F1 10 Tf 495.0 462.0 Td (4,95 €) Tj ET
+BT /F2 10 Tf 330.0 448.0 Td (Gesamtbetrag \(brutto\)) Tj ET
+BT /F2 10 Tf 495.0 448.0 Td (47,93 €) Tj ET
+BT /F1 10 Tf 330.0 434.0 Td (Nettobetrag) Tj ET
+BT /F1 10 Tf 495.0 434.0 Td (40,28 €) Tj ET
+BT /F1 10 Tf 330.0 420.0 Td (enthaltene MwSt. 19 %) Tj ET
+BT /F1 10 Tf 495.0 420.0 Td (7,65 €) Tj ET
+BT /F1 9 Tf 50.0 376.0 Td (Alle Preise inkl. 19 % MwSt. Vielen Dank für Ihren Einkauf bei VoltMarkt.) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Producer (VoltMarkt mock invoice generator) >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000257 00000 n 
+0000000354 00000 n 
+0000000456 00000 n 
+0000002611 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R /Info 7 0 R >>
+startxref
+2677
+%%EOF
