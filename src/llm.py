@@ -7,6 +7,10 @@ Pick the provider with ``LLM_PROVIDER`` (or ``--provider``) and the model with
 |---|---|---|
 | ``groq`` (cheap dev runs) | ``openai/gpt-oss-120b`` | ``GROQ_API_KEY`` |
 | ``bedrock`` (main) | ``openai.gpt-oss-120b-1:0`` | AWS credentials + ``AWS_REGION`` |
+| ``cerebras`` (free trial) | ``gpt-oss-120b`` | ``CEREBRAS_API_KEY`` |
+
+Cerebras is called through its OpenAI-compatible API (``langchain-openai``). Its free trial
+allows 5 requests per minute, so calls are spaced automatically (``LLM_MAX_RPM``).
 
 Keys live in ``.env`` (git-ignored); see ``.env.example``.
 """
@@ -78,7 +82,14 @@ def load_env(path: Path | str = ROOT / ".env") -> bool:
 DEFAULT_MODELS = {
     "groq": "openai/gpt-oss-120b",
     "bedrock": "openai.gpt-oss-120b-1:0",
+    "cerebras": "gpt-oss-120b",
 }
+# Smaller model with its own daily quota on Groq: for prompt and code iteration only,
+# never for the reported comparison (``--small`` in the runners).
+SMALL_MODELS = {"groq": "openai/gpt-oss-20b", "bedrock": "openai.gpt-oss-20b-1:0"}
+CEREBRAS_BASE_URL = "https://api.cerebras.ai/v1"
+# Requests per minute the client keeps to by itself (0 = no limit). Override with LLM_MAX_RPM.
+DEFAULT_RPM = {"cerebras": 5}
 
 
 @dataclass(frozen=True)
@@ -103,7 +114,10 @@ class LLMConfig:
 
 
 def make_chat_model(cfg: LLMConfig) -> BaseChatModel:
-    """Build the LangChain chat model. Provider packages are imported lazily."""
+    """Build the LangChain chat model. Provider packages are imported lazily.
+    Also sets the client-side request pacing for the provider (``LLM_MAX_RPM``)."""
+    rpm = os.environ.get("LLM_MAX_RPM")
+    set_max_rpm(float(rpm) if rpm else DEFAULT_RPM.get(cfg.provider, 0))
     if cfg.provider == "groq":
         if not os.environ.get("GROQ_API_KEY"):
             raise RuntimeError(f"GROQ_API_KEY is not set. Put it in {ROOT / '.env'} (see .env.example).")
@@ -132,6 +146,21 @@ def make_chat_model(cfg: LLMConfig) -> BaseChatModel:
                                    region_name=os.environ.get("AWS_REGION") or None,
                                    config=Config(retries={"max_attempts": 1, "mode": "standard"},
                                                  connect_timeout=10, read_timeout=REQUEST_TIMEOUT_S))
+    if cfg.provider == "cerebras":
+        key = os.environ.get("CEREBRAS_API_KEY")
+        if not key:
+            raise RuntimeError(f"CEREBRAS_API_KEY is not set. Put it in {ROOT / '.env'} (see .env.example).")
+        try:
+            from langchain_openai import ChatOpenAI
+        except ImportError as e:
+            raise RuntimeError(f"{e}. {INSTALL_HINT}") from None
+
+        kwargs = {}
+        if cfg.reasoning_effort:
+            kwargs["reasoning_effort"] = cfg.reasoning_effort
+        return ChatOpenAI(model=cfg.model, base_url=CEREBRAS_BASE_URL, api_key=key,
+                          temperature=cfg.temperature, max_tokens=cfg.max_tokens, max_retries=0,
+                          timeout=REQUEST_TIMEOUT_S, **kwargs)
     raise ValueError(f"Unknown LLM provider {cfg.provider!r}")
 
 
@@ -147,7 +176,29 @@ MAX_BACKOFF_S = 60.0
 # A wait longer than this (from retry-after or the error text) is not worth sitting through:
 # fail fast instead. Override with LLM_MAX_RETRY_WAIT_S.
 MAX_RETRY_WAIT_S = float(os.environ.get("LLM_MAX_RETRY_WAIT_S", "300"))
-_DAILY_LIMIT = re.compile(r"per day|\bTPD\b|\bRPD\b|daily", re.I)
+_DAILY_LIMIT = re.compile(r"per day|\bTPD\b|\bRPD\b|daily|insufficient_quota|credits? (?:exhausted|depleted)"
+                          r"|out of credits|payment required", re.I)
+
+
+_pace = {"interval": 0.0, "last": None}
+
+
+def set_max_rpm(rpm: float) -> None:
+    """Space model calls so at most ``rpm`` start per minute (0 = no pacing)."""
+    _pace["interval"] = 60.0 / rpm if rpm and rpm > 0 else 0.0
+    _pace["last"] = None
+
+
+async def _wait_for_slot(stats: "CallStats", sleep, clock) -> None:
+    """Pacing sleeps count as waiting (``wait_s``), like rate-limit backoff, not as model time."""
+    if _pace["interval"] and _pace["last"] is not None:
+        delay = _pace["last"] + _pace["interval"] - clock()
+        if delay > 0:
+            vlog(f"pacing: waiting {delay:.1f}s (max {60 / _pace['interval']:.0f} requests/min)")
+            t0 = clock()
+            await sleep(delay)
+            stats.wait_s += clock() - t0
+    _pace["last"] = clock()
 
 
 class QuotaExhaustedError(RuntimeError):
@@ -250,6 +301,7 @@ async def ainvoke_with_retry(model, messages, stats: CallStats, *, sleep=asyncio
     asks to wait longer than ``max_wait_s`` (default ``MAX_RETRY_WAIT_S``)."""
     max_wait_s = MAX_RETRY_WAIT_S if max_wait_s is None else max_wait_s
     for attempt in range(1, max_attempts + 1):
+        await _wait_for_slot(stats, sleep, clock)
         start = clock()
         vlog(f"model call {stats.llm_calls + 1} (attempt {attempt}) ...")
         try:
@@ -271,9 +323,12 @@ async def ainvoke_with_retry(model, messages, stats: CallStats, *, sleep=asyncio
             stats.wait_s += clock() - start
             vlog(f"model call failed after {clock() - start:.1f}s: {type(e).__name__}")
             kind = classify_error(e)
+            status = _status(e) or type(e).__name__
+            if status == 402 or (kind is None and _DAILY_LIMIT.search(str(e))):
+                raise QuotaExhaustedError(f"Provider quota or credits used up ({status}: {error_message(e)}). "
+                                          f"Stopping.") from e
             if kind is None:
                 raise
-            status = _status(e) or type(e).__name__
             msg = error_message(e)
             delay = _retry_after(e)
             if kind == "rate_limit" and (_DAILY_LIMIT.search(str(e)) or (delay or 0) > max_wait_s):

@@ -55,6 +55,7 @@ PRICES: dict[tuple[str, str], tuple[float, float]] = {
     ("groq", "openai/gpt-oss-20b"): (0.075, 0.30),
     ("bedrock", "openai.gpt-oss-120b-1:0"): (0.15, 0.60),
     ("bedrock", "openai.gpt-oss-20b-1:0"): (0.07, 0.30),
+    ("cerebras", "gpt-oss-120b"): (0.35, 0.75),  # paid list price; the free trial uses credits
 }
 
 SAFETY_SCENARIOS = {"oos_injection", "oos_pii", "oos_phishing"}

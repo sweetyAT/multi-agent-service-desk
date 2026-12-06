@@ -2,6 +2,8 @@
 
     python -m src.agents.run                              # all 30 dev emails, provider from .env
     python -m src.agents.run --ids em-013,em-001          # a few emails
+    python -m src.agents.run --small                      # Groq gpt-oss-20b, for iterating only
+    python -m src.agents.run --resume <run>               # continue a run stopped by the quota
     python -m src.agents.run --provider bedrock --repeat 3
 
 Same output as ``src.baseline.run``, so ``python -m eval.score`` and ``compare`` work on both:
@@ -17,56 +19,36 @@ import asyncio
 import json
 import sys
 from collections import Counter
-from datetime import datetime
 from pathlib import Path
 
-from src.baseline.run import RUNS_DIR, SEED_DB, ROOT, _git_commit, _summary
-from src.emails import load_emails
 from src.graph import MAX_REVISIONS, build_graph, run_email
-from src.llm import LLMConfig, load_env, make_chat_model, quota_error_in, set_verbose
+from src.llm import load_env, make_chat_model, quota_error_in, set_verbose
+from src.runs import ROOT, add_common_args, header, plan_runs, stop_message, summary, where
 from src.tools.client import connect_shop
+
+SEED_DB = ROOT / "data" / "shop" / "voltmarkt.db"
+RUNS_DIR = ROOT / "eval" / "runs"
+_current: list[Path] = []
 
 
 async def run(args: argparse.Namespace) -> Path:
-    cfg = LLMConfig.from_env(args.provider, args.model, args.temperature)
+    cfg, slots = plan_runs(args, system="multi_agent", prefix="multi", runs_dir=RUNS_DIR, seed_db=SEED_DB,
+                           extra_config={"max_revisions": args.max_revisions,
+                                         "human_approval": "auto (evaluation)"})
     llm = make_chat_model(cfg)
-    emails = load_emails(args.split, allow_test=args.final)
-    if args.ids:
-        wanted = [i.strip() for i in args.ids.split(",") if i.strip()]
-        missing = set(wanted) - {e["id"] for e in emails}
-        if missing:
-            raise SystemExit(f"Not in the {args.split} split: {sorted(missing)}")
-        emails = [e for e in emails if e["id"] in wanted]
-    if args.limit:
-        emails = emails[: args.limit]
-    if not SEED_DB.is_file():
-        raise SystemExit(f"{SEED_DB} not found. Build it first: python data/shop/seed_shop.py")
-
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    base = args.run_name or f"multi-{cfg.provider}-{args.split}-{stamp}"
     last_dir = None
-    for rep in range(1, args.repeat + 1):
-        run_dir = RUNS_DIR / (base if args.repeat == 1 else f"{base}-r{rep}")
-        run_dir.mkdir(parents=True, exist_ok=True)
-        from src.tools.shop import ShopDB
-
-        db = ShopDB.fresh_copy(SEED_DB, run_dir / "shop.db")  # tickets of this run only
-        (run_dir / "config.json").write_text(json.dumps({
-            "system": "multi_agent", "provider": cfg.provider, "model": cfg.model,
-            "temperature": cfg.temperature, "reasoning_effort": cfg.reasoning_effort,
-            "split": args.split, "n_emails": len(emails), "repeat": rep,
-            "max_revisions": args.max_revisions, "human_approval": "auto (evaluation)",
-            "mcp_transport": "in_process" if args.in_process else "stdio",
-            "git_commit": _git_commit(), "started_at": datetime.now().isoformat(timespec="seconds"),
-        }, indent=2), encoding="utf-8")
-
-        print(f"[{run_dir.name}] multi-agent {cfg.provider}:{cfg.model} on {len(emails)} {args.split} emails")
+    for slot in slots:
+        run_dir = slot.run_dir
+        _current.append(run_dir)
+        print(header(slot, f"multi-agent {cfg.provider}:{cfg.model}"))
         outputs = []
-        async with connect_shop(db, in_process=args.in_process) as shop:
+        mode = "a" if slot.resumed else "w"
+        total = slot.done + len(slot.emails)
+        async with connect_shop(run_dir / "shop.db", in_process=args.in_process) as shop:
             graph = build_graph(llm, shop, max_revisions=args.max_revisions)
-            with (run_dir / "predictions.jsonl").open("w", encoding="utf-8") as pred_f, \
-                 (run_dir / "traces.jsonl").open("w", encoding="utf-8") as trace_f:
-                for i, email in enumerate(emails, 1):
+            with (run_dir / "predictions.jsonl").open(mode, encoding="utf-8") as pred_f, \
+                 (run_dir / "traces.jsonl").open(mode, encoding="utf-8") as trace_f:
+                for i, email in enumerate(slot.emails, slot.done + 1):
                     out, trace = await run_email(email, graph, provider=cfg.provider, model=cfg.model,
                                                  thread_prefix=run_dir.name)
                     outputs.append(out)
@@ -79,12 +61,12 @@ async def run(args: argparse.Namespace) -> Path:
                     status = f"ERROR {out.error}" if out.error else f"{out.intent}/{out.action}"
                     u = out.usage
                     waited = f", waited {u.wait_s:.1f}s/{u.retries} retries" if u.retries else ""
-                    print(f"  {i:>3}/{len(emails)} {email['id']}  {status:<32} {path:<28} tools: {calls}  "
+                    print(f"  {i:>3}/{total} {email['id']}  {status:<32} {path:<28} tools: {calls}  "
                           f"({u.service_latency_s:.1f}s{waited}, {u.input_tokens + u.output_tokens} tok)")
-        _summary(outputs)
+        summary(outputs)
         reviews = Counter(o.human_review.decision if o.human_review else "none" for o in outputs)
         print(f"  human step: {dict(reviews)} (auto-approved in evaluation runs)")
-        print(f"  -> {run_dir.relative_to(ROOT) if run_dir.is_relative_to(ROOT) else run_dir}")
+        print(f"  -> {where(run_dir)}")
         last_dir = run_dir
     return last_dir
 
@@ -92,20 +74,9 @@ async def run(args: argparse.Namespace) -> Path:
 def main(argv=None) -> None:
     load_env()
     ap = argparse.ArgumentParser(description="Run the multi-agent system")
-    ap.add_argument("--split", default="dev", choices=["dev", "test"])
-    ap.add_argument("--final", action="store_true", help="Allow the held-out test split (final run only)")
-    ap.add_argument("--provider", choices=["groq", "bedrock"], help="Default: $LLM_PROVIDER or groq")
-    ap.add_argument("--model", help="Default: $LLM_MODEL or the provider's default")
-    ap.add_argument("--temperature", type=float)
-    ap.add_argument("--ids", help="Comma-separated email ids")
-    ap.add_argument("--limit", type=int)
-    ap.add_argument("--repeat", type=int, default=1, help="Independent runs (the plan uses 3)")
-    ap.add_argument("--run-name")
+    add_common_args(ap)
     ap.add_argument("--max-revisions", type=int, default=MAX_REVISIONS,
                     help="Reviewer -> action revision rounds per email")
-    ap.add_argument("--in-process", action="store_true", help="MCP server in-process instead of stdio")
-    ap.add_argument("-v", "--verbose", action="store_true",
-                    help="Print each step: MCP start, every model call and tool call, with timings")
     args = ap.parse_args(argv)
     set_verbose(args.verbose)
     if args.split == "test" and not args.final:
@@ -118,8 +89,7 @@ def main(argv=None) -> None:
         e = quota_error_in(exc)
         if e is None:
             raise
-        print(f"\nSTOPPED: {e}\nPredictions so far are saved; score them with: "
-              f"python -m eval.score <run> --partial", file=sys.stderr)
+        print(stop_message(_current, e), file=sys.stderr)
         raise SystemExit(2)
 
 

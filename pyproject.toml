@@ -11,6 +11,7 @@ dependencies = [
     "langchain-core>=1.9,<2",
     "langchain-groq>=1.2,<2",
     "langchain-aws>=1.10,<2",
+    "langchain-openai>=1,<2",          # Cerebras (OpenAI-compatible API)
     "pypdf>=7",
     "python-dotenv>=1",
 ]

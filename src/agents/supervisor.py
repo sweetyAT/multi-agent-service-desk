@@ -27,8 +27,10 @@ write the reply. Read the email (and attachment text), then call {SUBMIT} exactl
 - intent and action as defined above,
 - language: the language the customer wrote in, which is the language of the reply
   (for a mixed email, the language of most of the customer's own sentences),
-- needs_docs: true if the answer needs product pages or shop policies (returns, warranty,
-  shipping, payment, product specs or compatibility),
+- needs_docs: true only if the customer asks about a product or a shop rule that is written in
+  the product pages or policies (return conditions, warranty, shipping options, payment
+  methods, product specs or compatibility). False when the answer comes from the customer's
+  own order or invoice data (e.g. where is my order, a wrong amount on an invoice),
 - task: one sentence for your specialists saying what the customer wants,
 - internal_note: for refuse / route_to_human, why (one or two sentences)."""
 
@@ -38,7 +40,7 @@ class Route(BaseModel):
     intent: Intent
     action: Action
     language: Language = Field(description="Language of the customer's email and of the reply")
-    needs_docs: bool = Field(description="True if product pages or shop policies are needed")
+    needs_docs: bool = Field(description="True only if product pages or shop policies are needed")
     task: str = Field(description="One sentence: what the customer wants")
     internal_note: Optional[str] = Field(None, description="Why, for refuse / route_to_human")
 

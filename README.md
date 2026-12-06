@@ -26,7 +26,7 @@ pip install -e ".[dev]"
 python data/shop/seed_shop.py
 python data/emails/build_emails.py
 pytest
-cp .env.example .env               # add GROQ_API_KEY (or AWS credentials)
+cp .env.example .env               # add CEREBRAS_API_KEY or GROQ_API_KEY (or AWS credentials)
 python -m src.baseline.run         # single agent on the 30 dev emails
 ```
 

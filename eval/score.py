@@ -114,6 +114,10 @@ def cmd_compare(args) -> None:
     splits = {r["cfg"].get("split") for r in ra + rb}
     if len(splits) > 1:
         sys.exit(f"Runs are on different splits: {splits}")
+    models = {(r["cfg"].get("provider"), r["cfg"].get("model")) for r in ra + rb}
+    if len(models) > 1:
+        print(f"  ! WARNING: runs use different models {sorted(map(str, models))}; this is not a fair "
+              f"system comparison (cost and latency differ by provider too).", file=sys.stderr)
     print(f"\n== {na} (A, {len(ra)} run{'s' * (len(ra) > 1)}) vs {nb} (B, {len(rb)} run{'s' * (len(rb) > 1)})")
     if len(ra) > 1 or len(rb) > 1:
         print("   metrics are means over repeats; McNemar uses the per-email majority over repeats")

@@ -71,8 +71,10 @@ class ShopTools:
         _vlog(f"tool {name} {'ok' if not res.is_error else 'error'} in {time.perf_counter() - t0:.2f}s")
         text = "\n".join(getattr(c, "text", "") for c in res.content).strip()
         data = res.structured_content if isinstance(res.structured_content, dict) else None
-        if not text and data is not None:
-            text = json.dumps(data, ensure_ascii=False)
+        if data is not None and not res.is_error:
+            # Same content as the server's pretty-printed text, on one line: about a third fewer
+            # tokens for every tool result. Applies to both systems.
+            text = json.dumps(data, ensure_ascii=False, separators=(", ", ": "))
         return ToolResult(not res.is_error, text, data)
 
 
