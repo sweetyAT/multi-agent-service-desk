@@ -10,6 +10,9 @@ venv/
 data/shop/voltmarkt.db
 *.db-journal
 
+# Downloaded search models and cached document embeddings (python -m src.tools.retrieval build)
+.cache/
+
 # Agent runs (predictions, traces, a shop.db copy per run); final results go to eval/results/
 eval/runs/
 

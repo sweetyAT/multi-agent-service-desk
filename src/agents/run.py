@@ -44,7 +44,8 @@ async def run(args: argparse.Namespace) -> Path:
         outputs = []
         mode = "a" if slot.resumed else "w"
         total = slot.done + len(slot.emails)
-        async with connect_shop(run_dir / "shop.db", in_process=args.in_process) as shop:
+        async with connect_shop(run_dir / "shop.db", in_process=args.in_process,
+                                search=slot.config["search"]) as shop:
             graph = build_graph(llm, shop, max_revisions=args.max_revisions)
             with (run_dir / "predictions.jsonl").open(mode, encoding="utf-8") as pred_f, \
                  (run_dir / "traces.jsonl").open(mode, encoding="utf-8") as trace_f:

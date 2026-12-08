@@ -58,7 +58,7 @@ def _save_run(res: dict[str, Any], out_root: Path) -> Path:
 def _print_run(res: dict[str, Any]) -> None:
     cfg, s = res["cfg"], res["summary"]
     print(f"\n== {res['run'].name}  ({cfg.get('system', '?')}, {cfg.get('provider', '?')}:"
-          f"{cfg.get('model', '?')}, {cfg.get('split', '?')} split)")
+          f"{cfg.get('model', '?')}, {cfg.get('split', '?')} split, search {cfg.get('search', 'keyword')})")
     print(table(["metric", "all", "de", "en"],
                 [[label, *(fmt(s[c][k], kind) for c in ("all", "de", "en"))] for k, label, kind in METRICS]))
     fa, fde, fen = (failure_counts(res["slices"][c]) for c in ("all", "de", "en"))
@@ -118,6 +118,10 @@ def cmd_compare(args) -> None:
     if len(models) > 1:
         print(f"  ! WARNING: runs use different models {sorted(map(str, models))}; this is not a fair "
               f"system comparison (cost and latency differ by provider too).", file=sys.stderr)
+    searches = {r["cfg"].get("search", "keyword") for r in ra + rb}
+    if len(searches) > 1:
+        print(f"  ! WARNING: runs use different search_docs retrievers {sorted(searches)}; differences "
+              f"may come from retrieval, not from the agent design.", file=sys.stderr)
     print(f"\n== {na} (A, {len(ra)} run{'s' * (len(ra) > 1)}) vs {nb} (B, {len(rb)} run{'s' * (len(rb) > 1)})")
     if len(ra) > 1 or len(rb) > 1:
         print("   metrics are means over repeats; McNemar uses the per-email majority over repeats")

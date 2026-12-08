@@ -12,6 +12,7 @@ the work across agents beats a single agent.
 - [x] Week 1, steps 2, 3, 5: 150 emails with gold labels, invoice PDFs, 30/120 split (`data/emails/`)
 - [ ] Week 1, step 4: manual check of every email and label (`data/emails/review.csv`)
 - [x] Shop tools as an MCP server: lookup_order, lookup_customer, get_invoice, search_docs, create_ticket (`src/tools/`)
+- [x] search_docs on Qdrant: multilingual hybrid search + reranker, retrieval benchmark (`src/tools/retrieval.py`, `eval/retrieval_bench.py`)
 - [x] Single-agent baseline: one LangGraph agent with all five tools, Groq or Bedrock (`src/baseline/`)
 - [ ] Multi-agent graph (`src/agents/`)
 - [ ] Evaluation: single agent vs multi-agent, split by language
@@ -25,6 +26,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 python data/shop/seed_shop.py
 python data/emails/build_emails.py
+python -m src.tools.retrieval build   # one time: downloads the search models (~1.6 GB)
 pytest
 cp .env.example .env               # add CEREBRAS_API_KEY or GROQ_API_KEY (or AWS credentials)
 python -m src.baseline.run         # single agent on the 30 dev emails

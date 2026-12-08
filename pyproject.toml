@@ -14,6 +14,8 @@ dependencies = [
     "langchain-openai>=1,<2",          # Cerebras (OpenAI-compatible API)
     "pypdf>=7",
     "python-dotenv>=1",
+    "qdrant-client>=1.15,<2",          # search_docs: in-process Qdrant (no server needed)
+    "fastembed>=0.7,<1",               # multilingual embeddings + reranker on CPU (ONNX)
 ]
 
 [project.optional-dependencies]

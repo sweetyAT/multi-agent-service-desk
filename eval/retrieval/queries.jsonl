@@ -1,0 +1,46 @@
+{"id": "q01", "lang": "de", "query": "Ist das Ladegerät PowerCube mit USB-C kompatibel?", "source": "products/VM-1001", "section": "Kompatibilität"}
+{"id": "q02", "lang": "en", "query": "Can the 65W GaN charger power my laptop?", "source": "products/VM-1001"}
+{"id": "q03", "lang": "en", "query": "Does the Voltix Classic charger have a USB-C port?", "source": "products/VM-1002"}
+{"id": "q04", "lang": "de", "query": "Schafft das 2-Meter-Kabel 100 Watt?", "source": "products/VM-1003"}
+{"id": "q05", "lang": "en", "query": "How many times can the 20000 mAh power bank charge a phone?", "source": "products/VM-1004"}
+{"id": "q06", "lang": "en", "query": "Do the Aria over-ear headphones work with a cable when the battery is empty?", "source": "products/VM-1005"}
+{"id": "q07", "lang": "de", "query": "Wie setze ich den Aria Kopfhörer zurück?", "source": "products/VM-1005"}
+{"id": "q08", "lang": "en", "query": "Are the Pebble earbuds waterproof?", "source": "products/VM-1006"}
+{"id": "q09", "lang": "en", "query": "Can I return opened earbuds?", "source": "policies/rueckgabe-widerruf.md|products/VM-1006", "section": "Ausnahmen|Rückgabe|Häufige Fragen"}
+{"id": "q10", "lang": "de", "query": "Wie lange hält der Akku vom Boom Mini Lautsprecher?", "source": "products/VM-1007"}
+{"id": "q11", "lang": "en", "query": "Will the 27 inch 4K monitor charge my notebook over one cable?", "source": "products/VM-1008"}
+{"id": "q12", "lang": "de", "query": "Was passiert bei Pixelfehlern am Monitor?", "source": "products/VM-1008|products/VM-1009"}
+{"id": "q13", "lang": "en", "query": "Does the 24 inch Lumora screen have USB-C?", "source": "products/VM-1009"}
+{"id": "q14", "lang": "en", "query": "Does the Kaltberg Fit 2 smartwatch work with an iPhone?", "source": "products/VM-1010", "section": "Kompatibilität"}
+{"id": "q15", "lang": "de", "query": "Kann ich die Smartwatch mit einem USB-C-Ladegerät laden?", "source": "products/VM-1010"}
+{"id": "q16", "lang": "en", "query": "Is a stylus pen included with the Pixelhaus tablet?", "source": "products/VM-1011"}
+{"id": "q17", "lang": "en", "query": "What do I need to do before sending back my Pixelhaus phone?", "source": "policies/rueckgabe-widerruf.md|products/VM-1012", "section": "Ausnahmen|Rückgabe|Häufige Fragen"}
+{"id": "q18", "lang": "de", "query": "Funktioniert HDMI am Hub an jedem USB-C-Anschluss?", "source": "products/VM-1013"}
+{"id": "q19", "lang": "en", "query": "Does the mechanical keyboard have a German layout?", "source": "products/VM-1014"}
+{"id": "q20", "lang": "en", "query": "Can I use the wireless mouse with a MacBook without USB-A?", "source": "products/VM-1015"}
+{"id": "q21", "lang": "de", "query": "Braucht die Webcam einen Treiber unter Linux?", "source": "products/VM-1016"}
+{"id": "q22", "lang": "en", "query": "How long is the warranty on the Tessin SSD?", "source": "products/VM-1017|policies/garantie-gewaehrleistung.md"}
+{"id": "q23", "lang": "en", "query": "Does the warranty cover lost data on the external drive?", "source": "products/VM-1017|policies/garantie-gewaehrleistung.md", "section": "Häufige Fragen|Nicht abgedeckt"}
+{"id": "q24", "lang": "de", "query": "Welche Geschwindigkeit hat die microSD Karte 128 GB?", "source": "products/VM-1018"}
+{"id": "q25", "lang": "en", "query": "My smart bulb won't connect to the wifi", "source": "products/VM-1019"}
+{"id": "q26", "lang": "en", "query": "Can the e-reader open EPUB files?", "source": "products/VM-1020"}
+{"id": "q27", "lang": "de", "query": "Wie lange dauert der Versand?", "source": "policies/versand-lieferung.md", "section": "Lieferzeit"}
+{"id": "q28", "lang": "en", "query": "How much is shipping and when is it free?", "source": "policies/versand-lieferung.md", "section": "Liefergebiet und Kosten"}
+{"id": "q29", "lang": "en", "query": "My parcel still hasn't shown up a week after the expected date", "source": "policies/versand-lieferung.md", "section": "Paket verspätet oder nicht angekommen"}
+{"id": "q30", "lang": "en", "query": "Tracking says delivered but I never got the package", "source": "policies/versand-lieferung.md", "section": "Paket verspätet oder nicht angekommen"}
+{"id": "q31", "lang": "de", "query": "Karton war eingedrückt und das Gerät kaputt angekommen", "source": "policies/versand-lieferung.md|policies/rueckgabe-widerruf.md", "section": "Transportschäden|Falscher oder beschädigter Artikel"}
+{"id": "q32", "lang": "en", "query": "Which courier do you ship with, can I choose DHL?", "source": "policies/versand-lieferung.md", "section": "Versanddienstleister"}
+{"id": "q33", "lang": "en", "query": "How many days do I have to send something back?", "source": "policies/rueckgabe-widerruf.md", "section": "30 Tage Rückgaberecht"}
+{"id": "q34", "lang": "de", "query": "Wann bekomme ich mein Geld nach der Rücksendung zurück?", "source": "policies/rueckgabe-widerruf.md|policies/zahlung-rechnung.md", "section": "Erstattung|Erstattungen"}
+{"id": "q35", "lang": "en", "query": "Do I have to pay for the return label?", "source": "policies/rueckgabe-widerruf.md", "section": "So funktioniert die Rückgabe"}
+{"id": "q36", "lang": "en", "query": "The 30 days are over, can I still return it if it's faulty?", "source": "policies/rueckgabe-widerruf.md|policies/garantie-gewaehrleistung.md", "section": "Nach Ablauf der 30 Tage|Gesetzliche Gewährleistung"}
+{"id": "q37", "lang": "en", "query": "Which payment methods do you accept?", "source": "policies/zahlung-rechnung.md", "section": "Zahlungsarten"}
+{"id": "q38", "lang": "de", "query": "Bis wann muss ich die Rechnung bezahlen und was kostet eine Mahnung?", "source": "policies/zahlung-rechnung.md", "section": "Kauf auf Rechnung"}
+{"id": "q39", "lang": "en", "query": "Can you put my company name on the invoice?", "source": "policies/zahlung-rechnung.md", "section": "Rechnung"}
+{"id": "q40", "lang": "en", "query": "The amount on my bill is wrong", "source": "policies/zahlung-rechnung.md", "section": "Fehler in der Rechnung"}
+{"id": "q41", "lang": "de", "query": "Wie lange gilt die gesetzliche Gewährleistung?", "source": "policies/garantie-gewaehrleistung.md", "section": "Gesetzliche Gewährleistung"}
+{"id": "q42", "lang": "en", "query": "My device stopped working, how do I report a defect?", "source": "policies/garantie-gewaehrleistung.md", "section": "Defekt melden"}
+{"id": "q43", "lang": "en", "query": "Is water damage covered?", "source": "policies/garantie-gewaehrleistung.md", "section": "Nicht abgedeckt"}
+{"id": "q44", "lang": "en", "query": "How quickly does customer service reply to emails?", "source": "policies/kontakt-service.md", "section": "Kundenservice"}
+{"id": "q45", "lang": "de", "query": "Können Sie meine Bankverbindung per E-Mail ändern?", "source": "policies/kontakt-service.md", "section": "Was wir nicht tun"}
+{"id": "q46", "lang": "en", "query": "Do you answer in English?", "source": "policies/kontakt-service.md", "section": "Kundenservice"}

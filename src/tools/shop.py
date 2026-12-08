@@ -13,13 +13,12 @@ Rules that matter for the evaluation:
     a message written for the model to read. Nothing is written in that case.
   * Only ``create_ticket`` writes. Point each evaluation run at a fresh copy of the
     database (``ShopDB.fresh_copy``) so runs cannot leak into each other.
-  * ``search_docs`` is a keyword stand-in over the Markdown docs. The Qdrant +
-    reranking retriever replaces its body later; the signature stays.
+  * ``search_docs`` uses the retriever in ``src/tools/retrieval.py`` (Qdrant hybrid search
+    with a multilingual reranker by default; ``search="keyword"`` for the old stand-in).
 """
 
 from __future__ import annotations
 
-import math
 import os
 import re
 import shutil
@@ -31,6 +30,7 @@ from typing import Callable, Iterator, Optional
 
 from pydantic import ValidationError
 
+from src.tools.retrieval import Retriever, make_retriever, tokens
 from src.schemas import (
     CreateTicketInput,
     Customer,
@@ -57,14 +57,6 @@ class ShopError(Exception):
 # Normalisation helpers
 # --------------------------------------------------------------------------- #
 
-_FOLD = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
-
-
-def fold(text: str) -> str:
-    """Lower-case and spell out umlauts, so 'Ladegerät' matches 'ladegeraet'."""
-    return text.lower().translate(_FOLD)
-
-
 def normalize_customer_id(customer_id: str) -> str:
     s = customer_id.strip().upper().replace(" ", "")
     if re.fullmatch(r"\d{6}", s):
@@ -72,78 +64,6 @@ def normalize_customer_id(customer_id: str) -> str:
     elif re.fullmatch(r"KD\d{6}", s):
         s = f"KD-{s[2:]}"
     return s
-
-
-# --------------------------------------------------------------------------- #
-# Document search (keyword stand-in for the later RAG retriever)
-# --------------------------------------------------------------------------- #
-
-# English words mapped to the German terms in the docs, so an English question
-# still finds the German page. The real retriever will use multilingual embeddings.
-SYNONYMS = {
-    "headphones": ["kopfhoerer"], "headphone": ["kopfhoerer"], "headset": ["kopfhoerer"],
-    "earbuds": ["in-ear", "ohrhoerer"], "earphones": ["in-ear", "ohrhoerer"],
-    "charger": ["ladegeraet", "netzteil"], "charge": ["laden", "ladegeraet"], "charging": ["laden"],
-    "cable": ["kabel"], "battery": ["akku", "powerbank"], "speaker": ["lautsprecher"],
-    "screen": ["monitor", "display"], "keyboard": ["tastatur"], "mouse": ["maus"],
-    "camera": ["webcam", "kamera"], "watch": ["smartwatch", "uhr"], "phone": ["phone", "smartphone"],
-    "handy": ["phone", "smartphone"], "drive": ["ssd"], "memory": ["speicher", "microsd"],
-    "card": ["microsd", "karte"], "lamp": ["lampe"], "bulb": ["lampe"], "light": ["lampe", "led"],
-    "ereader": ["e-book"], "e-reader": ["e-book"], "kindle": ["e-book"], "dock": ["hub"],
-    "compatible": ["kompatib"], "compatibility": ["kompatib"], "kompatibel": ["kompatib"],
-    "warranty": ["garantie", "gewaehrleistung"], "guarantee": ["garantie"],
-    "return": ["rueckgabe", "ruecksendung"], "returns": ["rueckgabe"], "refund": ["erstattung"],
-    "shipping": ["versand"], "delivery": ["lieferung"], "deliver": ["lieferung"],
-    "delayed": ["verzoegerung"], "late": ["verzoegerung"], "damaged": ["beschaedigt", "transportschaden"],
-    "broken": ["defekt", "beschaedigt"], "defective": ["defekt"], "invoice": ["rechnung"],
-    "payment": ["zahlung"], "pay": ["zahlung", "bezahlen"], "vat": ["mwst"], "price": ["preis"],
-    "box": ["lieferumfang"], "included": ["lieferumfang", "enthalten"], "waterproof": ["wasser", "ip"],
-    "hygiene": ["hygiene"], "seal": ["versiegelung"], "reset": ["werkseinstellungen"],
-    "complaint": ["beschwerde"], "contact": ["kontakt"], "hours": ["servicezeiten", "erreichbar"],
-}
-STOPWORDS = {
-    "the", "a", "an", "and", "or", "for", "with", "is", "it", "my", "of", "to", "do", "does", "you",
-    "have", "has", "can", "i", "me", "this", "that", "be", "in", "on", "at", "what", "how", "which",
-    "der", "die", "das", "den", "dem", "und", "oder", "fuer", "mit", "ist", "ein", "eine", "einen",
-    "mein", "meine", "haben", "hat", "sie", "ihr", "ich", "gibt", "es", "kann", "wie", "was",
-    "zu", "von", "auf", "im", "an", "auch", "nicht", "bei",
-}
-
-
-def _tokens(text: str) -> list[str]:
-    return [t for t in re.findall(r"[\w\-]+", fold(text)) if t not in STOPWORDS and len(t) > 1]
-
-
-def _load_chunks(shop_dir: Path) -> list[dict]:
-    """Split every product page and policy into '## ' sections, each tagged with its doc title."""
-    chunks = []
-    for sub in ("products", "policies"):
-        for path in sorted((shop_dir / sub).glob("*.md")):
-            text = path.read_text(encoding="utf-8")
-            meta = {}
-            if text.startswith("---"):
-                _, fm, text = text.split("---", 2)
-                for line in fm.strip().splitlines():
-                    k, _, v = line.partition(":")
-                    meta[k.strip()] = v.strip().strip('"')
-            title_m = re.search(r"^# (.+)$", text, re.M)
-            title = meta.get("title") or meta.get("name") or (title_m.group(1) if title_m else path.stem)
-            parts = re.split(r"^## ", text, flags=re.M)
-            intro, sections = parts[0], parts[1:]
-            intro = re.sub(r"^# .+$", "", intro, flags=re.M).strip()
-            if intro:
-                sections.insert(0, "Überblick\n" + intro)
-            for sec in sections:
-                heading, _, body = sec.partition("\n")
-                body = body.strip()
-                if not body:
-                    continue
-                chunks.append({
-                    "source": f"{sub}/{path.name}", "doc_type": "product" if sub == "products" else "policy",
-                    "sku": meta.get("sku"), "title": title, "section": heading.strip(), "text": body,
-                    "_hay": fold(f"{meta.get('sku', '')} {title} {heading} {body}"),
-                })
-    return chunks
 
 
 # --------------------------------------------------------------------------- #
@@ -155,7 +75,10 @@ class ShopDB:
 
     def __init__(self, db_path: str | os.PathLike | None = None,
                  docs_dir: str | os.PathLike | None = None,
-                 clock: Optional[Callable[[], datetime]] = None):
+                 clock: Optional[Callable[[], datetime]] = None,
+                 search: str | Retriever | None = None):
+        """``search``: a mode from ``retrieval.SEARCH_MODES`` (default: $VOLTMARKT_SEARCH or
+        hybrid) or a ready retriever. Models load on the first search or ``warm_up()``."""
         self.db_path = Path(db_path or os.environ.get(DB_ENV_VAR) or DEFAULT_DB)
         if not self.db_path.is_file():
             raise FileNotFoundError(
@@ -164,7 +87,8 @@ class ShopDB:
             meta = dict(conn.execute("SELECT key, value FROM shop_meta").fetchall())
         self.today = date.fromisoformat(meta["reference_date"])
         self.docs_dir = Path(docs_dir) if docs_dir else DEFAULT_DB.parent
-        self._chunks: Optional[list[dict]] = None
+        self.retriever: Retriever = (search if search is not None and not isinstance(search, str)
+                                     else make_retriever(search, self.docs_dir))
         self._clock = clock
 
     @staticmethod
@@ -253,29 +177,14 @@ class ShopDB:
 
     def search_docs(self, query: str, top_k: int = 3) -> DocSearchResult:
         top_k = max(1, min(int(top_k), 10))
-        if self._chunks is None:
-            self._chunks = _load_chunks(self.docs_dir)
-        chunks = self._chunks
-        groups = [[t] + SYNONYMS.get(t, []) for t in dict.fromkeys(_tokens(query))]
-        n = len(chunks)
-        idf = []
-        for alts in groups:
-            df = sum(any(a in c["_hay"] for a in alts) for c in chunks)
-            idf.append(math.log(1 + n / df) if df else 0.0)
-        scored = []
-        for c in chunks:
-            score = 0.0
-            for alts, w in zip(groups, idf):
-                if any(a in c["_hay"] for a in alts):
-                    score += w
-                    if any(a in fold(c["title"]) for a in alts):
-                        score += 1.0  # the doc is about it, not only mentions it
-            if score:
-                scored.append((score, c))
-        scored.sort(key=lambda sc: (-sc[0], sc[1]["source"], sc[1]["section"]))
-        hits = [DocHit(score=round(s, 3), **{k: v for k, v in c.items() if not k.startswith("_")})
-                for s, c in scored[:top_k]]
+        if not tokens(query) and not re.search(r"\w", query or ""):
+            return DocSearchResult(query=query, hits=[])  # e.g. "*": nothing to search for
+        hits = [DocHit(score=round(float(s), 3), **c) for s, c in self.retriever.search(query, top_k)]
         return DocSearchResult(query=query, hits=hits)
+
+    def warm_up(self) -> None:
+        """Load the search models and build the index now instead of on the first search."""
+        self.retriever.warm_up()
 
     def create_ticket(self, category: str, priority: str, subject: str, description: str,
                       order_id: Optional[int] = None, customer_id: Optional[str] = None,

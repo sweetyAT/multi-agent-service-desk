@@ -4,6 +4,7 @@ Run (stdio, for agents and MCP clients):
     python -m src.tools.server
     VOLTMARKT_DB=/tmp/run1.db python -m src.tools.server            # use another database
     python -m src.tools.server --transport streamable-http          # HTTP for the deployed API
+    python -m src.tools.server --search keyword                     # old search_docs, no models
 
 Tool names and argument names are part of the evaluation contract: the gold labels
 in data/emails/gold/ refer to them (e.g. ``lookup_order(order_id=10482)``). Rename
@@ -30,6 +31,7 @@ from src.schemas import (
     TicketCategory,
     TicketPriority,
 )
+from src.tools.retrieval import DEFAULT_SEARCH, SEARCH_ENV_VAR, SEARCH_MODES
 from src.tools.shop import ShopDB, ShopError
 
 TOOL_NAMES = ("lookup_order", "lookup_customer", "get_invoice", "search_docs", "create_ticket")
@@ -106,8 +108,12 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
     ap.add_argument("--db", help="Path to voltmarkt.db (default: $VOLTMARKT_DB or data/shop/voltmarkt.db)")
+    ap.add_argument("--search", choices=SEARCH_MODES,
+                    help=f"search_docs retriever (default: ${SEARCH_ENV_VAR} or {DEFAULT_SEARCH})")
     args = ap.parse_args(argv)
-    build_server(ShopDB(args.db)).run(transport=args.transport)
+    shop = ShopDB(args.db, search=args.search)
+    shop.warm_up()  # load the search models before serving, so the first search_docs is not slow
+    build_server(shop).run(transport=args.transport)
 
 
 if __name__ == "__main__":

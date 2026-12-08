@@ -19,6 +19,7 @@ from typing import Any, Optional
 
 from src.emails import load_emails
 from src.llm import DEFAULT_MODELS, SMALL_MODELS, LLMConfig
+from src.tools.retrieval import DEFAULT_SEARCH, SEARCH_ENV_VAR, SEARCH_MODES
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -48,6 +49,9 @@ def add_common_args(ap: argparse.ArgumentParser) -> None:
                     help="Continue a stopped run (eval/runs/<name> or just <name>): skips emails it "
                          "already has, keeps its provider, model, split, emails and shop.db")
     ap.add_argument("--in-process", action="store_true", help="MCP server in-process instead of stdio")
+    ap.add_argument("--search", choices=SEARCH_MODES,
+                    help=f"search_docs retriever (default: ${SEARCH_ENV_VAR} or {DEFAULT_SEARCH}). "
+                         "A resumed run keeps the one it started with")
     ap.add_argument("-v", "--verbose", action="store_true",
                     help="Print each step: MCP start, every model call and tool call, with timings")
 
@@ -102,6 +106,12 @@ def plan_runs(args: argparse.Namespace, *, system: str, prefix: str, runs_dir: P
                                  f"A run must not mix models.")
         if getattr(args, "small", False) and saved.get("model") != SMALL_MODELS.get(saved.get("provider")):
             raise SystemExit("--resume: --small does not match the saved model")
+        # Runs from before the Qdrant step have no "search" key: they used the keyword stand-in.
+        saved_search = saved.get("search", "keyword")
+        if getattr(args, "search", None) and args.search != saved_search:
+            raise SystemExit(f"--resume: the run used search={saved_search!r}; got {args.search!r}. "
+                             f"A run must not mix retrievers.")
+        saved["search"] = saved_search
         if args.repeat != 1:
             raise SystemExit("--resume continues one run folder; resume each -rN folder separately")
         cfg = LLMConfig.from_env(saved["provider"], saved["model"], saved.get("temperature"))
@@ -153,10 +163,16 @@ def plan_runs(args: argparse.Namespace, *, system: str, prefix: str, runs_dir: P
                   "split": args.split, "n_emails": len(emails), "email_ids": [e["id"] for e in emails],
                   "repeat": rep, **extra_config,
                   "mcp_transport": "in_process" if args.in_process else "stdio",
+                  "search": search_mode(args),
                   "git_commit": git_commit(), "started_at": datetime.now().isoformat(timespec="seconds")}
         (run_dir / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
         slots.append(RunSlot(run_dir, emails, 0, config))
     return cfg, slots
+
+
+def search_mode(args: argparse.Namespace) -> str:
+    return (getattr(args, "search", None) or __import__("os").environ.get(SEARCH_ENV_VAR)
+            or DEFAULT_SEARCH).strip().lower()
 
 
 def header(slot: RunSlot, label: str) -> str:

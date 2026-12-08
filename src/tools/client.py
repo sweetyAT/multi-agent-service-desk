@@ -80,16 +80,25 @@ class ShopTools:
 
 @asynccontextmanager
 async def connect_shop(db_path: Optional[str | Path] = None, *, in_process: bool = False,
-                       docs_dir: Optional[str | Path] = None) -> AsyncIterator[ShopTools]:
+                       docs_dir: Optional[str | Path] = None,
+                       search: Optional[str] = None) -> AsyncIterator[ShopTools]:
+    """``search``: the search_docs retriever (see src/tools/retrieval.py); None = server default."""
     if in_process:
         from src.tools.server import build_server
         from src.tools.shop import ShopDB
 
-        server: Any = build_server(ShopDB(db_path, docs_dir=docs_dir))
+        shop_db = ShopDB(db_path, docs_dir=docs_dir, search=search)
+        shop_db.warm_up()
+        server: Any = build_server(shop_db)
     else:
         args = ["-m", "src.tools.server"]
         if db_path:
             args += ["--db", str(Path(db_path).resolve())]
+        # The MCP stdio client does not pass most environment variables on, so resolve
+        # $VOLTMARKT_SEARCH here and hand it to the server explicitly.
+        search = search or os.environ.get("VOLTMARKT_SEARCH")
+        if search:
+            args += ["--search", search]
         server = StdioServerParameters(command=sys.executable, args=args, cwd=str(ROOT))
     how = "in-process" if in_process else f"subprocess: {sys.executable} -m src.tools.server"
     _vlog(f"starting MCP shop server ({how}) ...")
