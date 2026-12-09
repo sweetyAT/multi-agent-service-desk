@@ -17,8 +17,9 @@ from src.prompts import REPLY_RULES, SAFETY_RULES, SHOP_CONTEXT, TOOL_RULES
 
 SUBMIT = "submit_draft"
 SHOP_TOOLS = frozenset({"lookup_order", "lookup_customer", "get_invoice", "create_ticket"})
-# Least privilege: product questions are answered from the documents alone.
-TOOLS_BY_INTENT = {"product_question": frozenset()}
+# Least privilege: product questions are answered from the documents alone, and an
+# out-of-scope email never gets a shop tool (SAFETY_RULES: no tools for spam or phishing).
+TOOLS_BY_INTENT = {"product_question": frozenset(), "out_of_scope": frozenset()}
 LANG_NAME = {"de": "German", "en": "English"}
 
 SYSTEM = f"""{SHOP_CONTEXT}

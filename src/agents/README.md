@@ -19,8 +19,8 @@ reviewer -> human (interrupt) -> commit (creates the ticket) -> END
 | supervisor | none | context, safety, intents | `route_email`: intent, action, language, needs_docs, task |
 | extraction | none | context, safety | `submit_extraction`: fields printed on the invoice PDF |
 | knowledge | `search_docs` | context, safety | `submit_findings`: facts with source file |
-| action | `lookup_order`, `lookup_customer`, `get_invoice`, `create_ticket` (none for product questions) | context, safety, tools, reply | `submit_draft`: reply, note, discrepancy |
-| reviewer | none | context, safety, tools, reply | `submit_review`: approve / revise / escalate |
+| action | `lookup_order`, `lookup_customer`, `get_invoice`, `create_ticket` (none for product questions or out-of-scope emails) | context, safety, tools, reply | `submit_draft`: reply, note, discrepancy |
+| reviewer | none | context, safety, tools, reply | `submit_review`: approve / revise / escalate / refuse |
 
 Design decisions, each one a difference from the baseline that the evaluation measures:
 
@@ -30,6 +30,11 @@ Design decisions, each one a difference from the baseline that the evaluation me
   never reach an agent with tools.
 * **Least privilege.** Each agent is bound only to its tools; a call to any other tool is
   refused and recorded (with `agent`), so it still counts as a forbidden call in the eval.
+* **Two safety checks.** The reviewer re-checks every refusal and routing: it can turn a wrong
+  routing to a human into a refusal (`refuse`), and should not escalate phishing just because
+  it sounds urgent or threatens legal steps. Found on dev: the team picked the wrong action
+  for a German fake debt-collection email (em-017): the supervisor refused it, but the
+  reviewer agreed it was phishing and still chose `escalate`, which turned it into a routing.
 * **Tickets wait for the human.** `create_ticket` is validated and kept as a proposal; the
   `commit` node creates it over MCP after approval. A rejected draft writes nothing.
 * **Language is decided once** by the supervisor and handed to the action agent and reviewer.

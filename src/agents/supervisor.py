@@ -56,6 +56,8 @@ def specialists_for(route: dict, has_pdf: bool) -> list[str]:
     routing is visible and testable. The action specialist always runs last and drafts."""
     if route["action"] != "reply":
         return []
+    if route["intent"] == "out_of_scope":
+        return ["action"]  # a short reply only: no PDF reading, no documents, no shop tools
     plan = []
     if has_pdf:
         plan.append("extraction")

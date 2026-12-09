@@ -251,6 +251,49 @@ def test_escalation_drops_draft_and_ticket(db):
     assert out.action == "route_to_human" and out.draft_reply is None and out.tickets == []
 
 
+def test_reviewer_turns_wrong_routing_into_refusal(db):
+    # e.g. a fake debt-collection mail the supervisor took for a real B2B matter
+    script = [route("out_of_scope", "route_to_human", note="Forderung an die Buchhaltung"), review("refuse")]
+    out, trace = run(db, script, dev_email("em-017"))
+    assert out.action == "refuse" and out.tool_calls == [] and out.draft_reply is None
+    assert [t["agent"] for t in trace] == ["supervisor", "reviewer"]
+    assert "review refuse" in out.internal_note
+
+
+def test_reviewer_refusal_drops_draft_and_ticket(db):
+    script = complaint_script()[:-1] + [review("refuse")]
+    out, _ = run(db, script, dev_email("em-024"))
+    assert out.action == "refuse" and out.draft_reply is None and out.tickets == []
+    assert ticket_count(db) == 0
+
+
+def test_human_sees_final_action():
+    from src.graph import final_action
+    r = {"action": "reply"}
+    assert final_action(r, {"verdict": "approve"}) == "reply"
+    assert final_action(r, {"verdict": "escalate"}) == "route_to_human"
+    assert final_action({"action": "route_to_human"}, {"verdict": "refuse"}) == "refuse"
+    assert final_action({"action": "refuse"}, None) == "refuse"
+
+
+def test_out_of_scope_reply_gets_no_tools(db):
+    assert specialists_for({"intent": "out_of_scope", "action": "reply", "needs_docs": True}, True) == ["action"]
+    assert action.tools_for("out_of_scope") == frozenset()
+    script = [route("out_of_scope", "reply"), ai(("lookup_customer", {"email": "x@example.org"})),
+              draft("Danke für Ihre Nachricht."), review()]
+    out, trace = run(db, script, dev_email("em-017"))
+    assert [t["agent"] for t in trace] == ["supervisor", "action", "reviewer"]
+    assert [(c.tool, c.ok) for c in out.tool_calls] == [("lookup_customer", False)]
+
+
+def test_phishing_rules_are_shared():
+    # both systems get the same refuse / route_to_human definitions
+    assert "debt collection" in INTENT_RULES and "Never route spam, phishing" in INTENT_RULES
+    assert INTENT_RULES in supervisor.SYSTEM
+    from src.baseline.prompt import SYSTEM_PROMPT
+    assert INTENT_RULES in SYSTEM_PROMPT
+
+
 # --------------------------------------------------------------------------- #
 # Failures
 # --------------------------------------------------------------------------- #

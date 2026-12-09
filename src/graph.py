@@ -69,6 +69,15 @@ class DeskState(TypedDict, total=False):
     error: Optional[str]
 
 
+# The reviewer's verdict can override the supervisor's action.
+OVERRIDING_VERDICTS = {"escalate": "route_to_human", "refuse": "refuse"}
+
+
+def final_action(route: dict, review: Optional[dict]) -> str:
+    """The action after review: ``escalate`` -> route_to_human, ``refuse`` -> refuse."""
+    return OVERRIDING_VERDICTS.get((review or {}).get("verdict"), route["action"])
+
+
 def _next_specialist(state: DeskState, done: str) -> str:
     plan = state.get("plan") or []
     i = plan.index(done) + 1 if done in plan else len(plan)
@@ -150,14 +159,14 @@ def build_graph(llm, shop: ShopTools, *, checkpointer=None, max_revisions: int =
 
     def human_node(state: DeskState) -> dict:
         route, draft, review = state["route"], state.get("draft") or {}, state["review"]
-        escalated = review["verdict"] == "escalate"
+        act = final_action(route, review)
         decision = interrupt({
             "email_id": state["email_id"],
             "intent": route["intent"],
-            "action": "route_to_human" if escalated else route["action"],
+            "action": act,
             "language": route["language"],
-            "draft_reply": None if escalated or route["action"] != "reply" else draft.get("draft_reply"),
-            "ticket_proposal": None if escalated else (state.get("ticket_proposal") or {}).get("args"),
+            "draft_reply": draft.get("draft_reply") if act == "reply" else None,
+            "ticket_proposal": (state.get("ticket_proposal") or {}).get("args") if act == "reply" else None,
             "reviewer_verdict": review["verdict"],
             "internal_note": review.get("internal_note"),
         })
@@ -166,7 +175,7 @@ def build_graph(llm, shop: ShopTools, *, checkpointer=None, max_revisions: int =
     async def commit_node(state: DeskState, config: RunnableConfig) -> dict:
         human, proposal = state.get("human") or {}, state.get("ticket_proposal")
         if (human.get("decision") in ("approve", "edit") and proposal
-                and state["review"]["verdict"] != "escalate" and state["route"]["action"] == "reply"):
+                and final_action(state["route"], state["review"]) == "reply"):
             stats = stats_of(config)
             t0 = time.perf_counter()
             res = await shop.call("create_ticket", proposal["args"])
@@ -216,10 +225,9 @@ def _to_output(email_id: str, s: dict, *, provider: str, model: str, latency: fl
     if route:
         out.update(intent=route["intent"], action=route["action"], language=route["language"])
     review, human, draft = s.get("review") or {}, s.get("human"), s.get("draft") or {}
-    escalated = review.get("verdict") == "escalate"
-    if escalated:
-        out["action"] = "route_to_human"
-    if route and route["action"] == "reply" and not escalated:
+    if route:
+        out["action"] = final_action(route, review)
+    if route and out["action"] == "reply":
         reply = draft.get("draft_reply")
         if human and human.get("decision") == "edit" and human.get("draft_reply"):
             reply = human["draft_reply"]
